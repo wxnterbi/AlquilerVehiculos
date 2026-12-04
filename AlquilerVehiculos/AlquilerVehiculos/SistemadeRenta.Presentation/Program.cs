@@ -31,6 +31,28 @@ builder.Services
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
+
+        options.Events.OnRedirectToLogin = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/Reservas/Crear"))
+            {
+                var returnUrl =
+                    $"{context.Request.PathBase}{context.Request.Path}"
+                    + context.Request.QueryString.ToString();
+
+                var destino =
+                    $"{context.Request.PathBase}/Account/Registro"
+                    + QueryString.Create("returnUrl", returnUrl).ToString();
+
+                context.Response.Redirect(destino);
+            }
+            else
+            {
+                context.Response.Redirect(context.RedirectUri);
+            }
+
+            return Task.CompletedTask;
+        };
     });
 
 builder.Services.AddAuthorization();

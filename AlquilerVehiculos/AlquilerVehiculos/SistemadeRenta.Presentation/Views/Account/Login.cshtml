@@ -9,7 +9,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Acceso administrador - Sistema de Renta</title>
+    <title>Iniciar sesión - Sistema de Renta</title>
 
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/@@tabler/core@@1.0.0/dist/css/tabler.min.css" />
@@ -64,7 +64,7 @@
                     </svg>
                 </div>
                 <h2 class="mb-1 text-white">Sistema de Renta</h2>
-                <div class="text-white-50">Acceso para administradores</div>
+                <div class="text-white-50">Inicia sesión con tu cuenta</div>
             </div>
 
             <div class="card login-card">
@@ -113,6 +113,17 @@
 
                 </div>
             </div>
+
+            <div class="text-center mt-3 text-white">
+                ¿Todavía no tienes cuenta?
+
+                <a asp-controller="Account"
+                   asp-action="Registro"
+                   class="text-white fw-bold">
+                    Crear cuenta
+                </a>
+            </div>
+
 
             <div class="text-center mt-3">
                 <a class="text-white" asp-controller="Reservas" asp-action="Index">&larr; Volver al catálogo</a>

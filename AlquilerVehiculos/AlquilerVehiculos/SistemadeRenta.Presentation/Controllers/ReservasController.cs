@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using SistemadeRenta.Domain.Entities;
 using SistemadeRenta.Persistence.Context;
 using SistemadeRenta.Presentation.Models;
+using System.Security.Claims;
 
 namespace SistemadeRenta.Presentation.Controllers
 {
@@ -76,7 +77,9 @@ namespace SistemadeRenta.Presentation.Controllers
         //Formulario de Reserva
 
         [HttpGet]
+        [Authorize(Roles = "Cliente,Usuario")]
         public async Task<IActionResult> Crear(int id)
+
         {
             var vehiculo = await _context.Vehiculos
                 .AsNoTracking()
@@ -103,9 +106,18 @@ namespace SistemadeRenta.Presentation.Controllers
         // Guardar solicitud
 
         [HttpPost]
+        [Authorize(Roles = "Cliente,Usuario")]
         [ValidateAntiForgeryToken]
+   
         public async Task<IActionResult> Crear(CrearReservaViewModel model)
+
         {
+            if (!int.TryParse(
+                 User.FindFirstValue(ClaimTypes.NameIdentifier),
+                 out var idUsuario))
+            {
+                return Challenge();
+            }
             var vehiculo = await _context.Vehiculos
                 .FirstOrDefaultAsync(v => v.IdVehiculo == model.IdVehiculo);
 
@@ -138,14 +150,11 @@ namespace SistemadeRenta.Presentation.Controllers
                 return View(model);
 
             // Comprobar reservas aprobadas
-            var reservasExistentes = await _context.Reservas
-                .Where(r => r.IdVehiculo == model.IdVehiculo
-                    && r.EstadoReserva == "Aprobada")
-                .ToListAsync();
-
-            bool conflicto = reservasExistentes.Any(r =>
-                model.FechaInicio < r.FechaFin.AddHours(24) &&
-                model.FechaFin.AddHours(24) > r.FechaInicio);
+            // Comprobar reservas aprobadas
+            bool conflicto = await ExisteConflictoAsync(
+                 model.IdVehiculo,
+                 model.FechaInicio,
+                 model.FechaFin);
 
             if (conflicto)
             {
@@ -163,19 +172,43 @@ namespace SistemadeRenta.Presentation.Controllers
 
             decimal costo = dias * vehiculo.PrecioPorDia;
 
-            // Buscar cliente por documento
-            string documento = model.DocumentoIdentidad.Trim();
 
+            // Buscamos el perfil asociado a la cuenta autenticada.
             var cliente = await _context.Clientes
-                .FirstOrDefaultAsync(c =>
-                    c.DocumentoIdentidad == documento);
+                .FirstOrDefaultAsync(c => c.IdUsuario == idUsuario);
 
-            // Registrar cliente solamente si no existe
+            var documento = model.DocumentoIdentidad.Trim();
+
+            if (cliente != null &&
+                cliente.DocumentoIdentidad != documento)
+            {
+                ModelState.AddModelError(
+                    nameof(model.DocumentoIdentidad),
+                    "El documento no coincide con el registrado en tu cuenta. "
+                    + "Contacta al personal si necesitas corregirlo.");
+
+                return View(model);
+            }
+
             if (cliente == null)
             {
+                var documentoRegistrado = await _context.Clientes
+                    .AnyAsync(c => c.DocumentoIdentidad == documento);
+
+                if (documentoRegistrado)
+                {
+                    ModelState.AddModelError(
+                        nameof(model.DocumentoIdentidad),
+                        "Este documento ya está registrado. "
+                        + "Contacta al personal para verificar su vinculación "
+                        + "con tu cuenta.");
+
+                    return View(model);
+                }
+
                 cliente = new Cliente
                 {
-                    IdUsuario = null,
+                    IdUsuario = idUsuario,
                     Nombre = model.Nombre.Trim(),
                     Apellido = model.Apellido.Trim(),
                     DocumentoIdentidad = documento,
@@ -184,6 +217,7 @@ namespace SistemadeRenta.Presentation.Controllers
 
                 _context.Clientes.Add(cliente);
             }
+           
 
             // Generar código de seguimiento único
             string codigo;
@@ -227,6 +261,51 @@ namespace SistemadeRenta.Presentation.Controllers
             return View();
         }
 
+        [HttpGet]
+        [Authorize(Roles = "Cliente,Usuario")]
+        public async Task<IActionResult> MisReservas()
+        {
+            if (!int.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var idUsuario))
+            {
+                return Challenge();
+            }
+
+            var reservas = await _context.Reservas
+                .AsNoTracking()
+                .Include(r => r.Cliente)
+                .Include(r => r.Vehiculo)
+                .Where(r => r.Cliente.IdUsuario == idUsuario)
+                .OrderByDescending(r => r.FechaInicio)
+                .ToListAsync();
+
+            var idsVehiculos = reservas
+                .Select(r => r.IdVehiculo)
+                .Distinct()
+                .ToList();
+
+            var fotos = await _context.VehiculoImagenes
+                .AsNoTracking()
+                .Where(f => idsVehiculos.Contains(f.IdVehiculo))
+                .OrderBy(f => f.Orden)
+                .ThenBy(f => f.IdVehiculoImagen)
+                .Select(f => new
+                {
+                    f.IdVehiculo,
+                    f.ImagenUrl
+                })
+                .ToListAsync();
+
+            ViewData["FotosPrincipales"] = fotos
+                .GroupBy(f => f.IdVehiculo)
+                .ToDictionary(
+                    grupo => grupo.Key,
+                    grupo => grupo.First().ImagenUrl);
+
+            return View(reservas);
+        }
+
         // Panel de administrador
 
         [Authorize(Roles = "Administrador")]
@@ -265,22 +344,16 @@ namespace SistemadeRenta.Presentation.Controllers
                 return RedirectToAction(nameof(Solicitudes));
             }
 
-            var aprobadas = await _context.Reservas
-                .Where(r =>
-                    r.IdVehiculo == reserva.IdVehiculo &&
-                    r.IdReserva != id &&
-                    r.EstadoReserva == "Aprobada")
-                .ToListAsync();
-
-            bool conflicto = aprobadas.Any(r =>
-                reserva.FechaInicio < r.FechaFin.AddHours(24) &&
-                reserva.FechaFin.AddHours(24) > r.FechaInicio);
+            bool conflicto = await ExisteConflictoAsync(
+                 reserva.IdVehiculo,
+                 reserva.FechaInicio,
+                  reserva.FechaFin,
+                 reserva.IdReserva);
 
             if (conflicto)
             {
                 TempData["Mensaje"] =
-                    "No se puede aprobar: existe otra reserva aprobada en esas fechas.";
-
+                    "No se puede aprobar: las fechas coinciden con una reserva" + "o un alquiler, o no respetan las 24 horas de separación.";
                 return RedirectToAction(nameof(Solicitudes));
             }
 
@@ -326,36 +399,48 @@ namespace SistemadeRenta.Presentation.Controllers
             return RedirectToAction(nameof(Solicitudes));
         }
 
-
         [HttpGet]
+        [Authorize(Roles = "Cliente,Usuario")]
         public IActionResult Consultar()
         {
-            return View(new ConsultarReservaViewModel());
+            return RedirectToAction(nameof(MisReservas));
         }
 
         [HttpPost]
+        [Authorize(Roles = "Cliente,Usuario")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Consultar(ConsultarReservaViewModel model)
+        public IActionResult Consultar(ConsultarReservaViewModel model)
         {
-            if (!ModelState.IsValid)
-                return View(model);
+            return RedirectToAction(nameof(MisReservas));
+        }
 
-            var codigo = model.CodigoSeguimiento.Trim();
+        private async Task<bool> ExisteConflictoAsync(
+              int idVehiculo,
+              DateTime fechaInicio,
+              DateTime fechaFin,
+              int? idReservaExcluir = null)
+        {
+            var finConMargen = fechaFin.AddHours(24);
 
-            model.Reserva = await _context.Reservas
-                .AsNoTracking()
-                .Include(r => r.Cliente)
-                .Include(r => r.Vehiculo)
-                .FirstOrDefaultAsync(r => r.CodigoSeguimiento == codigo);
+            var conflictoReserva = await _context.Reservas
+                .AnyAsync(r =>
+                    r.IdVehiculo == idVehiculo &&
+                    (!idReservaExcluir.HasValue ||
+                     r.IdReserva != idReservaExcluir.Value) &&
+                    (r.EstadoReserva == "Aprobada" ||
+                     r.EstadoReserva == "Pagada") &&
+                    fechaInicio < r.FechaFin.AddHours(24) &&
+                    finConMargen > r.FechaInicio);
 
-            if (model.Reserva == null)
-            {
-                ModelState.AddModelError(
-                    nameof(model.CodigoSeguimiento),
-                    "No encontramos ninguna solicitud con ese código.");
-            }
+            if (conflictoReserva)
+                return true;
 
-            return View(model);
+            return await _context.AlquilerContratos
+                .AnyAsync(c =>
+                    c.IdVehiculo == idVehiculo &&
+                    c.Estado == "Activo" &&
+                    fechaInicio < c.FechaDevolucion.AddHours(24) &&
+                    finConMargen > c.FechaSalida);
         }
 
     }

@@ -169,8 +169,10 @@
                             </li>
 
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Reservas" asp-action="Consultar">
-                                    Consultar mi reserva
+                                <a class="nav-link"
+                                   asp-controller="Reservas"
+                                   asp-action="MisReservas">
+                                    Mis reservas
                                 </a>
                             </li>
                         }
@@ -192,9 +194,19 @@
                         }
                         else
                         {
+                            <li class="nav-item me-2">
+                                <a class="btn btn-outline-light btn-sm"
+                                   asp-controller="Account"
+                                   asp-action="Login">
+                                    Iniciar sesión
+                                </a>
+                            </li>
+
                             <li class="nav-item">
-                                <a class="btn btn-light btn-sm" asp-controller="Account" asp-action="Login">
-                                    Acceso administrador
+                                <a class="btn btn-light btn-sm"
+                                   asp-controller="Account"
+                                   asp-action="Registro">
+                                    Crear cuenta
                                 </a>
                             </li>
                         }

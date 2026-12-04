@@ -26,12 +26,15 @@ namespace SistemadeRenta.Persistence.Context
 
             modelBuilder.Entity<Usuario>(e =>
             {
+                e.ToTable("Usuarios", "dbo");
                 e.HasKey(u => u.IdUsuario);
                 e.Property(u => u.Nombre).HasMaxLength(100).IsRequired();
                 e.Property(u => u.Correo).HasMaxLength(150).IsRequired();
+                e.Property(u => u.Telefono).HasMaxLength(25);
                 e.Property(u => u.ContrasenaHash).HasMaxLength(500).IsRequired();
                 e.Property(u => u.Rol).HasMaxLength(20).IsRequired();
                 e.HasIndex(u => u.Correo).IsUnique();
+
             });
 
             modelBuilder.Entity<Vehiculo>(e =>

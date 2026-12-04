@@ -27,7 +27,7 @@ namespace SistemadeRenta.Presentation.Controllers
         public IActionResult Login(string? returnUrl = null)
         {
             if (User.Identity?.IsAuthenticated == true)
-                return RedirectToAction("Catalogo", "Vehiculos");
+                return RedirectToAction("Index", "Reservas");
 
             return View(new LoginViewModel { ReturnUrl = returnUrl });
         }
@@ -68,12 +68,19 @@ namespace SistemadeRenta.Presentation.Controllers
             if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
                 return Redirect(model.ReturnUrl);
 
-            return RedirectToAction("Catalogo", "Vehiculos");
+            return RedirectToAction("Index", "Reservas");
         }
 
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult Registro() => View(new RegistroViewModel());
+        
+        public IActionResult Registro(string? returnUrl = null)
+        {
+            return View(new RegistroViewModel
+            {
+                ReturnUrl = returnUrl
+            });
+        }
 
         [HttpPost]
         [AllowAnonymous]
@@ -95,6 +102,7 @@ namespace SistemadeRenta.Presentation.Controllers
             {
                 Nombre = model.Nombre.Trim(),
                 Correo = correo,
+                Telefono = model.Telefono.Trim(),
                 Rol = "Cliente",
                 Activo = true
             };
@@ -104,7 +112,18 @@ namespace SistemadeRenta.Presentation.Controllers
             await _context.SaveChangesAsync();
 
             await IniciarSesionAsync(usuario, recordarme: false);
-            return RedirectToAction("Catalogo", "Vehiculos");
+
+            if (!string.IsNullOrWhiteSpace(model.ReturnUrl) &&
+                Url.IsLocalUrl(model.ReturnUrl))
+
+
+            {
+
+                return Redirect(model.ReturnUrl);
+
+            }
+
+            return RedirectToAction("Index", "Reservas");
         }
 
         [HttpPost]

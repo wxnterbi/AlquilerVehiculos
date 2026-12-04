@@ -1,0 +1,208 @@
+﻿@model IEnumerable<SistemadeRenta.Domain.Entities.Reserva>
+
+@{
+    ViewData["Title"] = "Mis reservas";
+
+    var fotosPrincipales =
+        ViewData["FotosPrincipales"] as Dictionary<int, string>
+        ?? new Dictionary<int, string>();
+}
+
+<style>
+    .reserva-card {
+        border: 1px solid #e9ecef;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, .06);
+    }
+
+    .reserva-foto {
+        width: 100%;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        display: block;
+        background: #f1f3f5;
+    }
+
+    .reserva-sin-foto {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #6c757d;
+    }
+
+    .reserva-codigo {
+        font-size: .8rem;
+        color: #6c757d;
+        overflow-wrap: anywhere;
+    }
+
+    .reserva-datos {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin: 0;
+    }
+
+        .reserva-datos dt {
+            color: #6c757d;
+            font-size: .85rem;
+            font-weight: 400;
+            margin-bottom: 4px;
+        }
+
+        .reserva-datos dd {
+            font-weight: 600;
+            margin-bottom: 0;
+        }
+
+    .reserva-precio {
+        border-top: 1px solid #e9ecef;
+        margin-top: 22px;
+        padding-top: 18px;
+    }
+
+    .reserva-estado {
+        display: inline-block;
+        padding: 6px 12px;
+        border-radius: 30px;
+        font-size: .8rem;
+        font-weight: 600;
+        background: #f1f3f5;
+        color: #495057;
+    }
+
+    .reserva-estado-pendiente {
+        background: #fff3cd;
+        color: #664d03;
+    }
+
+    .reserva-estado-aprobada {
+        background: #d1e7dd;
+        color: #0f5132;
+    }
+
+    .reserva-estado-pagada {
+        background: #cfe2ff;
+        color: #084298;
+    }
+
+    .reserva-estado-rechazada {
+        background: #f8d7da;
+        color: #842029;
+    }
+</style>
+
+<div class="container mt-4 mb-5">
+    <div class="d-flex flex-wrap justify-content-between
+        align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="mb-1">Mis reservas</h1>
+            <p class="text-secondary mb-0">
+                Consulta los vehículos que has solicitado y el estado de tus reservas.
+            </p>
+        </div>
+
+        <a asp-action="Index" class="btn btn-outline-primary">
+            Ver vehículos
+        </a>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">
+            Todavía no tienes solicitudes de reserva.
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var reserva in Model)
+            {
+                var claseEstado = reserva.EstadoReserva switch
+                {
+                    "Pendiente" => "reserva-estado-pendiente",
+                    "Aprobada" => "reserva-estado-aprobada",
+                    "Pagada" => "reserva-estado-pagada",
+                    "Rechazada" => "reserva-estado-rechazada",
+                    _ => ""
+                };
+
+                <div class="col-12 col-md-6 col-xl-4">
+                    <article class="card reserva-card h-100">
+                        @if (fotosPrincipales.TryGetValue(
+                            reserva.IdVehiculo, out var fotoUrl))
+                        {
+                            <img src="@fotoUrl"
+                                 alt="@($"{reserva.Vehiculo.Marca} {reserva.Vehiculo.Modelo}")"
+                                 class="reserva-foto"
+                                 loading="lazy" />
+                        }
+                        else
+                        {
+                            <div class="reserva-foto reserva-sin-foto">
+                                Foto no disponible
+                            </div>
+                        }
+
+                        <div class="card-body p-4">
+                            <div class="mb-3">
+                                <span class="reserva-estado @claseEstado">
+                                    @reserva.EstadoReserva
+                                </span>
+                            </div>
+
+                            <h2 class="h4 mb-1">
+                                @reserva.Vehiculo.Marca
+                                @reserva.Vehiculo.Modelo
+                            </h2>
+
+                            <p class="text-secondary mb-3">
+                                @reserva.Vehiculo.Ano
+                                · @reserva.Vehiculo.Categoria
+                            </p>
+
+                            <p class="reserva-codigo mb-4">
+                                Reserva: @reserva.CodigoSeguimiento
+                            </p>
+
+                            <dl class="reserva-datos">
+                                <div>
+                                    <dt>Recogida</dt>
+                                    <dd>
+                                        @reserva.FechaInicio.ToString("dd/MM/yyyy")
+                                        <br />
+                                        <span class="small text-secondary">
+                                            @reserva.FechaInicio.ToString("HH:mm")
+                                        </span>
+                                    </dd>
+                                </div>
+
+                                <div>
+                                    <dt>Devolución</dt>
+                                    <dd>
+                                        @reserva.FechaFin.ToString("dd/MM/yyyy")
+                                        <br />
+                                        <span class="small text-secondary">
+                                            @reserva.FechaFin.ToString("HH:mm")
+                                        </span>
+                                    </dd>
+                                </div>
+                            </dl>
+
+                            <div class="reserva-precio">
+                                <div class="text-secondary small mb-1">
+                                    Costo estimado
+                                </div>
+
+                                <div class="h3 text-primary mb-0">
+                                    USD $@reserva.CostoEstimado.ToString("N2")
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            }
+        </div>
+    }
+</div>

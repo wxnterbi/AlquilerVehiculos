@@ -12,6 +12,7 @@
                     <h3 class="text-center mb-4">CREAR CUENTA</h3>
 
                     <form asp-action="Registro" method="post">
+                        <input type="hidden" asp-for="ReturnUrl" />
                         <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
                         <div class="mb-3">
@@ -24,6 +25,22 @@
                             <input asp-for="Correo" class="form-control" placeholder="ejemplo@correo.com" autocomplete="username" />
                             <span asp-validation-for="Correo" class="text-danger"></span>
                         </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Telefono" class="form-label"></label>
+
+                            <input asp-for="Telefono"
+                                   type="tel"
+                                   class="form-control"
+                                   placeholder="Ej.: +1 809 555 1234"
+                                   autocomplete="tel"
+                                   maxlength="25"
+                                   required />
+
+                            <span asp-validation-for="Telefono"
+                                  class="text-danger"></span>
+                        </div>
+
                         <div class="mb-3">
                             <label asp-for="Contrasena" class="form-label"></label>
                             <input asp-for="Contrasena" class="form-control" autocomplete="new-password" />
@@ -40,13 +57,19 @@
                     </form>
 
                     <div class="text-center mt-3">
-                        <a asp-action="Login" class="text-decoration-none">Ya tengo cuenta</a>
+                         <a asp-controller="Account"
+                            asp-action="Login"
+                            asp-route-returnUrl="@Model.ReturnUrl">
+                             Ya tengo cuenta. Iniciar sesión
+                         </a>
+                    </div>
+                        
                     </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
+
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
